@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: raw_openf1
+    database: trial-f1
+    schema: openf1_staging
+    tables:
+      - name: meetings_raw
+      - name: sessions_raw

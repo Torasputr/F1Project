@@ -1,0 +1,4 @@
+airflow-docker/.env
+scripts/.env
+data
+.vscode
