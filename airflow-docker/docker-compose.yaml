@@ -86,6 +86,7 @@ x-airflow-common:
     - C:\Jobs\PersonalProject\F1Project\DataEngineering\secrets\airflow-gcp.json:/opt/airflow/secrets/airflow-gcp.json:ro
     - C:\Jobs\PersonalProject\F1Project\DataEngineering\scripts\openf1_dbt:/opt/airflow/dbt/openf1_dbt:rw
     - C:\Jobs\PersonalProject\F1Project\DataEngineering\airflow-docker\dbt_profiles:/opt/airflow/dbt/.dbt:ro
+    - C:\Jobs\PersonalProject\F1Project\DataEngineering\scripts\bronze:/opt/airflow/scripts/bronze
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
     &airflow-common-depends-on

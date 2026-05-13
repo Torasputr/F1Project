@@ -6,9 +6,8 @@ from airflow.sdk import DAG
 DBT_PROJECT_DIR = "/opt/airflow/dbt/openf1_dbt"
 
 with DAG(
-    dag_id="openf1_dbt",
+    dag_id="openf1_once_per_season_dbt",
     description="Run dbt for openf1_dbt",
-    schedule="@daily",
     start_date=datetime(2025, 1, 1),
     catchup=False,
     default_args={
