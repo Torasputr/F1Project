@@ -2,3 +2,5 @@ airflow-docker/.env
 scripts/.env
 data
 .vscode
+secrets
+airflow-docker/dbt_profiles

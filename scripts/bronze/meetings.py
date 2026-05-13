@@ -1,47 +1,67 @@
-from dotenv import load_dotenv
+import logging
 import os
+from dotenv import load_dotenv
 from urllib.request import urlopen
 import json
 import pandas as pd
 from io import BytesIO
 from google.cloud import storage
+from urllib.error import HTTPError, URLError
+import sys
 
 load_dotenv()
 
 SEASON = int(os.getenv("SEASON", ""))
-LINK = f"https://api.openf1.org/v1/meetings?year={SEASON}"
 GCS_BUCKET = os.getenv("GCS_BUCKET", "").strip()
 GCS_MEDAL_PUSH = os.getenv("GCS_MEDAL_PUSH", "").strip()
-GCS_BLOB_PATH = f"{GCS_MEDAL_PUSH}/season={SEASON}/meetings.parquet"
+BLOB_PATH = f"{GCS_MEDAL_PUSH}/season={SEASON}/meetings.parquet"
+LINK = f"https://api.openf1.org/v1/meetings?year={SEASON}"
+
+logger = logging.getLogger(__name__)
 
 
-def upload_parquet(df, BUCKET, blob_path):
+def _configure_logging():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S",
+    )
+
+
+def upload_parquet(df, bucket, path):
     buf = BytesIO()
     df.to_parquet(buf, index=False)
     buf.seek(0)
+    payload = buf.getvalue()
 
     client = storage.Client()
-    bucket = client.bucket(BUCKET)
-    blob = bucket.blob(blob_path)
+    bucket = client.bucket(bucket)
+    blob = bucket.blob(path)
     blob.upload_from_file(
-        buf, content_type="application/vnd.apache.parquet", size=len(buf.getvalue())
+        BytesIO(payload),
+        content_type="application/vnd.apache.parquet",
+        size=len(payload),
     )
-    df.to_csv(f"../../data/bronze/meetings.csv", index=False)
 
 
 def main():
-    print(f"[INFO] Fetching Meetings for the {SEASON} season")
-    with urlopen(LINK) as resp:
-        raw = resp.read().decode("UTF-8")
-    data = json.loads(raw)
+    _configure_logging()
+    logger.info(f"Fetching meetings for season: {SEASON}")
 
-    print(f"[INFO] Converting data to pandas DataFrame")
-    df = pd.DataFrame(data)
-
-    print(f"[INFO] Uploading DataFrame to GCS")
-    upload_parquet(df, GCS_BUCKET, GCS_BLOB_PATH)
-    print(f"[INFO] Uploaded DataFrame to GCS")
+    try:
+        with urlopen(LINK, timeout=120) as resp:
+            raw = resp.read().decode("UTF-8")
+        data = json.loads(raw)
+        if not isinstance(data, list):
+            raise TypeError(f"Expected list, got {type(data)}")
+        df = pd.DataFrame(data)
+        logger.info(f"Rows: {len(df)}")
+        upload_parquet(df, GCS_BUCKET, BLOB_PATH)
+        logger.info(f"Uploaded to GCS")
+    except (HTTPError, URLError, OSError, ValueError, TypeError):
+        logger.exception("Meetings Bronze Failed")
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)
